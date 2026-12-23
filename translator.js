@@ -1,8 +1,7 @@
 /**
- * GHL Custom Website Translation Widget - Header Integrated
+ * GHL Custom Website Translation Widget - Header Integrated (Light & Dark Mode)
  * Author: Brannon Long
- * Description: Self-injecting vanilla JS translation widget that docks into
- *              the main menu header (with fixed top-right fallback).
+ * Usage: Add data-theme="dark" (or "light" / "auto") to the <script> tag.
  */
 
 (function () {
@@ -12,17 +11,50 @@
   const RTL_LANGS = ['ar', 'fa', 'ps', 'he'];
   const FLAG_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/6.6.6/flags/4x3';
 
-  // 1. Inject Scoped CSS Styles
+  // Read theme from the <script> tag: "light" (default), "dark", or "auto"
+  const currentScript = document.currentScript || document.querySelector('script[data-theme]');
+  const configuredTheme = (currentScript?.getAttribute('data-theme') || 'light').toLowerCase();
+
+  function resolveTheme(theme) {
+    if (theme === 'auto') {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return theme === 'dark' ? 'dark' : 'light';
+  }
+
+  // 1. Inject Scoped CSS Styles with Theme Variables
   const style = document.createElement('style');
   style.id = 'ghl-translate-styles';
   style.textContent = `
     #ghl-translate-wrapper {
+      --gt-bg: #ffffff;
+      --gt-bg-hover: #f9fafb;
+      --gt-border: #e5e7eb;
+      --gt-text: #374151;
+      --gt-menu-text: #4b5563;
+      --gt-option-hover-bg: #eff6ff;
+      --gt-option-hover-text: #1d4ed8;
+      --gt-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+      --gt-menu-shadow: 0 10px 25px rgba(0, 0, 0, 0.16);
+
       position: relative;
       display: inline-flex;
       align-items: center;
       z-index: 9999;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       flex-shrink: 0;
+    }
+    /* Dark Mode Theme */
+    #ghl-translate-wrapper.ghl-theme-dark {
+      --gt-bg: rgba(20, 23, 31, 0.92);
+      --gt-bg-hover: rgba(31, 36, 48, 0.98);
+      --gt-border: rgba(255, 255, 255, 0.14);
+      --gt-text: #f3f4f6;
+      --gt-menu-text: #d1d5db;
+      --gt-option-hover-bg: rgba(233, 61, 82, 0.16);
+      --gt-option-hover-text: #ffffff;
+      --gt-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      --gt-menu-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
     }
     /* Fallback only when no header/nav container exists */
     #ghl-translate-wrapper.ghl-translate-fixed {
@@ -33,20 +65,22 @@
     }
     #ghl-translate-dropdown {
       position: relative;
-      background: #ffffff;
+      background: var(--gt-bg);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       border-radius: 8px;
-      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
-      border: 1px solid #e5e7eb;
-      min-width: 148px;
+      box-shadow: var(--gt-shadow);
+      border: 1px solid var(--gt-border);
+      min-width: 140px;
     }
     .ghl-translate-toggle {
-      background: #ffffff;
+      background: transparent;
       border: none;
       border-radius: 8px;
       padding: 7px 11px;
       font-size: 13px;
       font-weight: 600;
-      color: #374151;
+      color: var(--gt-text);
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -55,9 +89,10 @@
       width: 100%;
       text-align: left;
       white-space: nowrap;
+      transition: background 0.15s, color 0.15s;
     }
     .ghl-translate-toggle:hover {
-      background: #f9fafb;
+      background: var(--gt-bg-hover);
     }
     .ghl-translate-menu {
       display: none;
@@ -66,10 +101,12 @@
       right: 0;
       min-width: 195px;
       flex-direction: column;
-      background: #ffffff;
+      background: var(--gt-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-radius: 8px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.16);
-      border: 1px solid #e5e7eb;
+      box-shadow: var(--gt-menu-shadow);
+      border: 1px solid var(--gt-border);
       max-height: 260px;
       overflow-y: auto;
       z-index: 1000000;
@@ -84,7 +121,7 @@
     .ghl-lang-option {
       padding: 8px 12px;
       font-size: 13px;
-      color: #4b5563;
+      color: var(--gt-menu-text);
       background: transparent;
       border: none;
       text-align: left;
@@ -92,19 +129,19 @@
       display: flex;
       align-items: center;
       gap: 9px;
-      transition: background 0.15s;
+      transition: background 0.15s, color 0.15s;
       white-space: nowrap;
     }
     .ghl-lang-option:hover {
-      background: #eff6ff;
-      color: #1d4ed8;
+      background: var(--gt-option-hover-bg);
+      color: var(--gt-option-hover-text);
     }
     .ghl-flag-icon {
       width: 18px;
       height: 13px;
       object-fit: cover;
       border-radius: 2px;
-      box-shadow: 0 0 1px rgba(0, 0, 0, 0.3);
+      box-shadow: 0 0 1px rgba(0, 0, 0, 0.35);
       flex-shrink: 0;
     }
     /* Hide Google's native clutter & banner frames */
@@ -138,6 +175,9 @@
   // 2. Create Custom Widget HTML Structure
   const wrapper = document.createElement('div');
   wrapper.id = 'ghl-translate-wrapper';
+  if (resolveTheme(configuredTheme) === 'dark') {
+    wrapper.classList.add('ghl-theme-dark');
+  }
   wrapper.innerHTML = `
     <div id="ghl-translate-dropdown">
       <button type="button" class="ghl-translate-toggle" id="ghl-toggle-btn" aria-expanded="false" aria-label="Select language">
@@ -185,7 +225,6 @@
       if (target.hasAttribute('data-ghl-translate-slot')) {
         target.appendChild(wrapper);
       } else {
-        // Place at the right end of flex/nav headers if possible
         const computed = window.getComputedStyle(target);
         if (computed.display !== 'flex' && computed.display !== 'grid') {
           target.style.display = 'flex';
@@ -202,7 +241,6 @@
     return false;
   }
 
-  // Retry briefly in case GHL renders the header asynchronously
   let attempts = 0;
   const mountInterval = setInterval(() => {
     attempts += 1;
@@ -216,6 +254,13 @@
     document.addEventListener('DOMContentLoaded', mountWidget);
   } else {
     mountWidget();
+  }
+
+  // Optional: live-update if using data-theme="auto"
+  if (configuredTheme === 'auto' && window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+      wrapper.classList.toggle('ghl-theme-dark', e.matches);
+    });
   }
 
   // 4. Toggle Menu Visibility & Event Handling
@@ -242,7 +287,6 @@
     }
   }
 
-  // Handle Language Selection Clicks
   document.querySelectorAll('.ghl-lang-option').forEach((button) => {
     button.addEventListener('click', () => {
       const langCode = button.getAttribute('data-lang');
